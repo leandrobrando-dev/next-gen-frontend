@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Tenants ──────────────────────────────────────────────────────────────────
+
+model Tenant {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ctProjectKey  String   @unique @map("ct_project_key")
+  name          String?
+  status        TenantStatus @default(PENDING)
+  dataResidency String   @default("eu-central-1") @map("data_residency")
+  dpaAcceptedAt DateTime? @map("dpa_accepted_at") @db.Timestamptz
+  dpaAcceptedBy String?  @map("dpa_accepted_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  workspaces         Workspace[]
+  componentSchemas   ComponentSchema[]
+  auditLogs          AuditLog[]
+
+  @@map("tenants")
+}
+
+enum TenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+// ─── Workspaces (storefront projects per tenant) ──────────────────────────────
+
+model Workspace {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  ctProjectKey String  @map("ct_project_key")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  pages   Page[]
+
+  @@index([tenantId, id])
+  @@map("workspaces")
+}
+
+// ─── Component Schemas (Green/Red Zone governed library) ──────────────────────
+
+model ComponentSchema {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  componentId String   @map("component_id")
+  name        String
+  version     Int      @default(1)
+  zone        ComponentZone @default(GREEN)
+  properties  Json     @default("[]")
+  clvVariants Json     @default("[]") @map("clv_variants")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, componentId])
+  @@index([tenantId, id])
+  @@map("component_schemas")
+}
+
+enum ComponentZone {
+  GREEN
+  RED
+}
+
+// ─── Pages ────────────────────────────────────────────────────────────────────
+
+model Page {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  slug        String
+  title       String
+  canvas      Json     @default("{}")
+  status      PageStatus @default(DRAFT)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, workspaceId, slug])
+  @@index([tenantId, id])
+  @@map("pages")
+}
+
+enum PageStatus {
+  DRAFT
+  STAGED
+  PUBLISHED
+}
+
+// ─── Behavioral Events (moat accumulation — active from Day 1) ────────────────
+
+model BehavioralEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  sessionId   String?  @map("session_id")
+  userHash    String?  @map("user_hash")
+  componentId String?  @map("component_id")
+  pageSlug    String?  @map("page_slug")
+  eventType   String   @map("event_type")
+  payload     Json?
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz
+
+  @@index([tenantId, id])
+  @@index([tenantId, occurredAt])
+  @@map("behavioral_events")
+}
+
+// ─── Audit Log (immutable — no delete) ───────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  actorHash  String   @map("actor_hash")
+  action     String
+  subject    String
+  subjectId  String?  @map("subject_id")
+  diff       Json?
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, id])
+  @@index([tenantId, occurredAt])
+  @@map("audit_logs")
+}

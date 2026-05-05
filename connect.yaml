@@ -1,0 +1,31 @@
+deployAs:
+  - applicationType: merchant-center-custom-application
+    name: next-gen-frontend
+    description: AI-native composable storefront platform with autonomous commerce intelligence
+    entryPointUriPath: '${env:ENTRY_POINT_URI_PATH}'
+    url: '${env:APPLICATION_URL}'
+    mcApiUrl: '${env:MC_API_URL}'
+    permissions:
+      - name: viewNextgenPlatform
+        oAuthScopes:
+          - view_products
+          - view_customers
+          - view_orders
+          - view_key_value_documents
+      - name: manageNextgenPlatform
+        oAuthScopes:
+          - manage_products
+          - manage_customers
+          - manage_orders
+          - manage_key_value_documents
+    standardConfiguration:
+      - key: ENTRY_POINT_URI_PATH
+        description: The entryPointUriPath for the MC Custom Application
+        required: true
+      - key: CLOUD_IDENTIFIER
+        description: commercetools cloud region identifier (e.g. gcp-eu)
+        required: true
+    securedConfiguration:
+      - key: APPLICATION_ID
+        description: commercetools Connect application ID
+        required: true
