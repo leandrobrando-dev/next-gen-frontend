@@ -1,0 +1,5 @@
+mutation DeleteComponentSchema($id: String!, $version: Long!) {
+  deleteCustomObject(id: $id, version: $version) {
+    id
+  }
+}

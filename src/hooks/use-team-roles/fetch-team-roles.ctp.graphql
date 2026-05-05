@@ -1,0 +1,11 @@
+query FetchTeamRoles($container: String!, $limit: Int) {
+  customObjects(container: $container, limit: $limit) {
+    total
+    results {
+      id
+      key
+      version
+      value
+    }
+  }
+}

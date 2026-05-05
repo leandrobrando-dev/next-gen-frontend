@@ -1,0 +1,7 @@
+query FetchTenantConfig($container: String!, $key: String!) {
+  customObject(container: $container, key: $key) {
+    id
+    version
+    value
+  }
+}
